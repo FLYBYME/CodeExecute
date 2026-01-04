@@ -117,3 +117,7 @@ System Volume Information/
 .directory
 .Trash-*
 .nfs*
+
+codebases/
+agent-history.json
+agent-log.txt
