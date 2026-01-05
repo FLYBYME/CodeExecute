@@ -71,6 +71,10 @@ export const DelegateAction: ServiceAction<DelegateInput, DelegateOutput> = {
             ? `CONTEXT:\n${context}\n\nTASK:\n${task}`
             : task;
 
+
+        ctx.log(`Delegating task to ${agentName}:`);
+        ctx.log(fullPrompt);
+
         state.messages.push({
             role: 'user',
             content: fullPrompt,

@@ -24,35 +24,9 @@ async function getVFS(ctx: Context<any>): Promise<{ vfs: VirtualFileSystem, save
 async function listCodebases(): Promise<string[]> {
     const outputDir = process.env.CODEBASES_DIR || './codebases';
     const files = await fs.promises.readdir(outputDir);
-    return files.map(file => file.replace('.json', ''));
+    return files.filter(file => file.endsWith('.json')).map(file => file.replace('.json', ''));
 }
 
-// --- delete ---
-
-export const DeleteFileInputSchema = z.object({
-    path: z.string().describe('Path to the file to delete'),
-});
-export type DeleteFileInput = z.infer<typeof DeleteFileInputSchema>;
-export const DeleteFileOutputSchema = z.object({
-    success: z.boolean(),
-});
-
-export const deleteFile: ServiceAction<DeleteFileInput, { success: boolean }> = {
-    name: 'vfs.delete',
-    version: 1,
-    description: 'Delete a file from the VFS',
-    domain: 'vfs',
-    tags: ['vfs'],
-    input: DeleteFileInputSchema,
-    output: DeleteFileOutputSchema,
-    rest: { method: 'POST', path: '/vfs/delete' },
-    handler: async (ctx) => {
-        const { vfs, save } = await getVFS(ctx);
-        vfs.delete(ctx.params.path);
-        await save();
-        return { success: true };
-    },
-};
 
 // --- status ---
 
@@ -272,6 +246,7 @@ export const init: ServiceAction<z.infer<typeof initInputSchema>, z.infer<typeof
         vfs.write('/README.md', 'Initial commit');
         vfs.write('/.gitignore', 'node_modules\nout\n.vscode\n.codebases\n.env\n.env.example\n\n');
         vfs.write('/src/index.ts', 'console.log("Hello World!");');
+        vfs.write('/package.json', '{"name": "code-execute", "version": "1.0.0", "main": "index.js"}');
 
         await vfs.commit('Initial commit');
 

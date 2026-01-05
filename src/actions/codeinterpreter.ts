@@ -2,6 +2,8 @@ import { ServiceAction, Context } from 'tool-ms';
 import { z } from 'zod';
 import { manager } from '../main';
 import { DockerSandbox, TypeScriptCompiler, VirtualFileSystem } from 'vfs';
+import path from 'path';
+
 
 export const CodeInterpreterInputSchema = z.object({
     code: z.string().describe('The TypeScript code to execute'),
@@ -32,20 +34,28 @@ export const CodeInterpreterAction: ServiceAction<CodeInterpreterInput, CodeInte
         const { code } = ctx.params;
         const codebaseID = ctx.metadata.codebaseID;
         if (!codebaseID) {
+            ctx.log('Codebase ID not found');
             throw new Error('Codebase ID not found');
         }
 
+        ctx.log(`Executing code for codebase: ${codebaseID}`);
+
+        const outputDir = path.resolve(process.env.CODEBASES_DIR || './codebases');
+        const pkgRoot = path.join(outputDir, codebaseID);
+
         const docker = new DockerSandbox();
         const vfs = new VirtualFileSystem('/');
-        const compiler = new TypeScriptCompiler(vfs);
+        const compiler = new TypeScriptCompiler(vfs, pkgRoot, { rootDir: '/' });
 
-        const outputDir = process.env.CODEBASES_DIR || './codebases';
-        await vfs.loadFromDisk(`${outputDir}/${codebaseID}.json`);
+        ctx.log('Loading VFS from disk');
+        await vfs.loadFromDisk(path.join(outputDir, `${codebaseID}.json`));
 
         await vfs.write('/src/agent.ts', code);
 
+        ctx.log('Compiling code');
         const compileResult = await compiler.compileFiles();
         if (compileResult.success === false) {
+            ctx.log('Compilation failed', { diagnostics: compileResult.diagnostics });
             return {
                 success: false,
                 stdout: [],
@@ -54,22 +64,31 @@ export const CodeInterpreterAction: ServiceAction<CodeInterpreterInput, CodeInte
             };
         }
 
-        await vfs.saveToDisk(`${outputDir}/${codebaseID}.json`);
+        ctx.log('Saving VFS to disk');
+        await vfs.saveToDisk(path.join(outputDir, `${codebaseID}.json`));
 
-        const entryPoint = vfs.read(`/${compiler.outputFolder()}/agent.js`);
-
+        const entryPoint = vfs.read(`/src/agent.ts`);
         if (!entryPoint) {
+            ctx.log('Entry point not found');
             throw new Error("Entry point not found");
         }
 
+        ctx.log('Executing code in sandbox');
         const {
             stderr,
             stdout
         } = await docker.execute({
             vfs,
-            entryPoint,
+            entryPoint: entryPoint.path,
+            pkgRoot,
             timeoutMs: 30 * 1000,
         });
+        ctx.log('Execution finished');
+
+        // delete entry point
+        await vfs.delete(entryPoint.path);
+        await vfs.saveToDisk(path.join(outputDir, `${codebaseID}.json`));
+
 
         return {
             success: true,

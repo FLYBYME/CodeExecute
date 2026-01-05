@@ -109,6 +109,17 @@ class ChatSession {
                 },
                 type: 'command'
             },
+            {
+                name: 'select',
+                description: 'Select a codebase',
+                execute: async () => {
+                    const codebases = await this.client.call('vfs.list', {});
+                    const choice = await this.term.select('Select a codebase', codebases.codebaseIDs);
+                    this.codebaseID = choice;
+                    this.term.log(`Selected codebase: ${this.codebaseID}`);
+                },
+                type: 'command'
+            },
         ];
     }
 

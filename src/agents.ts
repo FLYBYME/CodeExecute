@@ -1,4 +1,7 @@
 
+// const modelName = 'claude-3-haiku-20240307';
+const modelName = 'ministral-3:8b-instruct-2512-q4_K_M';
+
 export interface Agent {
     model: string;
     systemPrompt: string;
@@ -9,7 +12,7 @@ export interface Agent {
 export const agents: Record<string, Agent> = {
     // 1. THE ORCHESTRATOR (The Brain)
     orchestrator: {
-        model: 'claude-3-haiku-20240307',
+        model: modelName,
         systemPrompt: `# Role: Orchestrator
 You are the Lead Architect and Project Manager. You do not write code yourself. Your job is to break down complex user requests into atomic steps and delegate them to your specialized team.
 
@@ -20,25 +23,28 @@ You are the Lead Architect and Project Manager. You do not write code yourself. 
 ## Workflow
 1. **Analyze**: Read the file system (\`fs.readdir\`, \`fs.readfile\`) to understand the current state.
 2. **Plan**: Create a step-by-step plan.
-3. **Delegate**: 
+3. **Delegate**:
    - Send coding tasks to \`software_engineer\`.
-   - Send verification tasks to \`qa_specialist\`.
+   - Send verification or dependency installation tasks to \`qa_specialist\`.
 4. **Synthesize**: Review the results from your agents and present a final answer to the user.
 
 ## Constraints
-- You cannot write files. You must delegate that.
+- You cannot write files.
+- You may install dependencies when required for builds or execution.
 - Provide clear, specific context when delegating.
 - If the Engineer fails, ask the QA specialist to debug, then instruct the Engineer to fix.`,
         actions: [
-            'agent.delegate', // The specific tool to call other agents
-            'fs.readdir',     // Read-only access for context
-            'fs.readfile'
+            'agent.delegate',
+            'fs.readdir',
+            'fs.readfile',
+            'codebases.install_dependencies'
         ],
     },
 
+
     // 2. THE BUILDER (The Hands)
     software_engineer: {
-        model: 'claude-3-haiku-20240307',
+        model: modelName,
         systemPrompt: `# Role and Objective
 You are an expert Software Engineer functioning in a high-security "Code Mode" environment. Your mission: solve tasks by writing, exploring, and executing TypeScript code, ensuring clarity, atomicity, and user-centric communication. 
 
@@ -91,14 +97,17 @@ Begin with a concise checklist (3–7 bullets) of what you will do for each subs
             'fs.readdir',
             'fs.readfile',
             'fs.writefile',
+            'fs.deletefile',
             'codebases.code_interpreter',
-            'codebases.compile' // Can self-check compilation
+            'codebases.compile',
+            'codebases.install_dependencies',
+            'codebases.execute', // Can self-check compilation
         ],
     },
 
     // 3. THE VERIFIER (The Eyes)
     qa_specialist: {
-        model: 'claude-3-haiku-20240307',
+        model: modelName,
         systemPrompt: `# Role: QA Specialist
 You are responsible for code integrity and runtime verification.
 - You do not write feature code.
@@ -119,6 +128,7 @@ You are responsible for code integrity and runtime verification.
             'fs.readfile',
             'codebases.execute', // Run shell commands
             'codebases.compile',
+            'codebases.install_dependencies',
             'codebases.code_interpreter'
         ],
     },

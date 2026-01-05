@@ -2,6 +2,8 @@ import { ServiceAction, Context } from 'tool-ms';
 import { z } from 'zod';
 import { manager } from '../main';
 import { DockerSandbox, TypeScriptCompiler, VirtualFileSystem } from 'vfs';
+import path from 'path';
+
 
 
 export const ExecuteInputSchema = z.object({
@@ -33,14 +35,18 @@ export const ExecuteAction: ServiceAction<ExecuteInput, ExecuteOutput> = {
         const { command } = ctx.params;
         const codebaseID = ctx.metadata.codebaseID;
         if (!codebaseID) {
+            ctx.log('Codebase ID not found');
             throw new Error('Codebase ID not found');
         }
 
         const docker = new DockerSandbox();
         const vfs = new VirtualFileSystem('/');
 
-        const outputDir = process.env.CODEBASES_DIR || './codebases';
-        await vfs.loadFromDisk(`${outputDir}/${codebaseID}.json`);
+        const outputDir = path.resolve(process.env.CODEBASES_DIR || './codebases');
+        const pkgRoot = path.join(outputDir, codebaseID);
+        await vfs.loadFromDisk(path.join(outputDir, `${codebaseID}.json`));
+
+        ctx.log(`Executing command: ${command.join(' ')}`);
 
         const {
             stderr,
@@ -48,6 +54,8 @@ export const ExecuteAction: ServiceAction<ExecuteInput, ExecuteOutput> = {
         } = await docker.execute({
             vfs,
             cmd: command,
+            entryPoint: '',
+            pkgRoot,
             timeoutMs: 30 * 1000,
         });
 

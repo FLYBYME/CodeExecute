@@ -128,3 +128,43 @@ export const readFile: ServiceAction<ReadFileInput, ReadFileOutput> = {
         };
     },
 };
+
+
+// --- delete ---
+
+export const DeleteFileInputSchema = z.object({
+    path: z.string().describe('Path to the file to delete'),
+});
+export type DeleteFileInput = z.infer<typeof DeleteFileInputSchema>;
+export const DeleteFileOutputSchema = z.object({
+    success: z.boolean(),
+});
+export type DeleteFileOutput = z.infer<typeof DeleteFileOutputSchema>;
+
+export const deleteFile: ServiceAction<DeleteFileInput, DeleteFileOutput> = {
+    name: 'fs.deletefile',
+    version: 1,
+    description: 'Delete a file from the VFS',
+    domain: 'fs',
+    tags: ['fs'],
+    input: DeleteFileInputSchema,
+    output: DeleteFileOutputSchema,
+    rest: { method: 'POST', path: '/fs/deletefile' },
+    handler: async (ctx: Context<DeleteFileInput>): Promise<DeleteFileOutput> => {
+        const { path } = ctx.params;
+        const codebaseID = ctx.metadata.codebaseID;
+        if (!codebaseID) {
+            throw new Error('Codebase ID not found');
+        }
+        const vfs = new VirtualFileSystem('/');
+
+        const outputDir = process.env.CODEBASES_DIR || './codebases';
+        await vfs.loadFromDisk(`${outputDir}/${codebaseID}.json`);
+
+        vfs.delete(path);
+
+        await vfs.saveToDisk(`${outputDir}/${codebaseID}.json`);
+
+        return { success: true };
+    },
+};
