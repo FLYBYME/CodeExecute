@@ -1,21 +1,5 @@
-import { VirtualFileSystem } from 'vfs';
+import { VirtualFileSystem, FileTemplate, PackageJsonData } from 'vfs';
 
-/**
- * Abstract base for file templates.
- * T = The type of data needed to render this template.
- */
-export abstract class FileTemplate<T> {
-    constructor(public fileName: string) { }
-    abstract render(data: T): string;
-}
-
-// --- Example: Dynamic Package.json ---
-export interface PackageJsonData {
-    name: string;
-    dependencies: Record<string, string>;
-    devDependencies: Record<string, string>;
-    scripts?: Record<string, string>;
-}
 
 export class PackageJsonTemplate extends FileTemplate<PackageJsonData> {
     constructor() { super('package.json'); }
@@ -66,7 +50,7 @@ export class ProjectScaffolderTS {
         this.applyTemplate(new PackageJsonTemplate(), {
             name: appName,
             dependencies: { "axios": "^1.0.0" },
-            devDependencies: { "typescript": "^5.0.0" }
+            //devDependencies: { "typescript": "^5.0.0" }
         });
         this.applyTemplate(new TsConfigTemplate(), { strict: true });
 
