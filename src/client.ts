@@ -120,6 +120,34 @@ class ChatSession {
                 },
                 type: 'command'
             },
+            {
+                name: 'drive',
+                description: 'Drive the project by iterating with the Orchestrator',
+                execute: async () => {
+                    const codebases = await this.client.call('vfs.list', {});
+                    const choice = await this.term.select('Select a codebase', codebases.codebaseIDs);
+                    await this.client.call('product_owner.drive', {
+                        codebaseID: choice,
+                        goal: 'Build a website with user authentication and login',
+                        maxIterations: 5
+                    });
+                },
+                type: 'command'
+            },
+            {
+                name: 'step',
+                description: 'Get the next instruction from the Product Owner',
+                execute: async () => {
+                    const codebases = await this.client.call('vfs.list', {});
+                    const choice = await this.term.select('Select a codebase', codebases.codebaseIDs);
+                    await this.client.call('product_owner.step', {
+                        codebaseID: choice,
+                        goal: 'Build a website with user authentication and login',
+                        history: []
+                    });
+                },
+                type: 'command'
+            },
         ];
     }
 
@@ -134,7 +162,9 @@ class ChatSession {
 
         for (const message of result.messages) {
             if (message.role === 'assistant') {
+                this.term.log('-'.repeat(80));
                 this.term.log(message.content || 'No content');
+                this.term.log('-'.repeat(80));
                 if (message.tool_calls) {
                     for (const toolCall of message.tool_calls) {
                         this.term.log(`Tool call: ${toolCall.function.name}`);

@@ -29,6 +29,7 @@ async function getLatestVersion(packageName: string): Promise<string> {
 
 export const InstallDependenciesInputSchema = z.object({
     package: z.string().describe('The package to install'),
+    dev: z.boolean().describe('Whether to install as a dev dependency'),
 });
 export type InstallDependenciesInput = z.infer<typeof InstallDependenciesInputSchema>;
 
@@ -60,36 +61,37 @@ export const InstallDependenciesAction: ServiceAction<InstallDependenciesInput, 
             throw new Error('Codebase ID not found');
         }
 
-        ctx.log(`Installing dependencies for codebase: ${codebaseID}`);
+        ctx.log(`Installing dependencies for codebase: ${codebaseID} ${packageName}`);
 
         const outputDir = path.resolve(process.env.CODEBASES_DIR || './codebases');
         const pkgRoot = path.join(outputDir, codebaseID);
 
         const docker = new DockerSandbox();
         const vfs = new VirtualFileSystem('/');
-        const compiler = new TypeScriptCompiler(vfs, pkgRoot, { rootDir: '/' });
 
-        ctx.log('Loading VFS from disk');
         await vfs.loadFromDisk(path.join(outputDir, `${codebaseID}.json`));
 
         const packageJson = await vfs.read('/package.json');
         if (!packageJson) {
-            ctx.log('package.json not found');
             throw new Error('package.json not found');
         }
 
         const latestVersion = await getLatestVersion(packageName);
 
-        // Add package to package.json
         const packageJsonContent = JSON.parse(packageJson.content);
-        packageJsonContent.dependencies = packageJsonContent.dependencies || {};
-        packageJsonContent.dependencies[packageName] = latestVersion;
+
+        if (ctx.params.dev) {
+            packageJsonContent.devDependencies = packageJsonContent.devDependencies || {};
+            packageJsonContent.devDependencies[packageName] = latestVersion;
+        } else {
+            packageJsonContent.dependencies = packageJsonContent.dependencies || {};
+            packageJsonContent.dependencies[packageName] = latestVersion;
+        }
+
         await vfs.write('/package.json', JSON.stringify(packageJsonContent));
         await vfs.saveToDisk(path.join(outputDir, `${codebaseID}.json`));
 
-        ctx.log('Installing dependencies');
         const installResult = await docker.installDependencies(pkgRoot, packageJson.content);
-        ctx.log('Installation finished');
 
         return {
             success: true,

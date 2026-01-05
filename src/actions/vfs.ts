@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { VirtualFileSystem } from 'vfs';
 import crypto from 'crypto';
 import fs from 'fs';
+import { ProjectScaffolderTS } from '../scaffolder';
+
 
 // Helper to load VFS
 async function getVFS(ctx: Context<any>): Promise<{ vfs: VirtualFileSystem, save: () => Promise<void> }> {
@@ -242,11 +244,9 @@ export const init: ServiceAction<z.infer<typeof initInputSchema>, z.infer<typeof
         const snapshotPath = `${outputDir}/${codebaseID}.json`;
 
         const vfs = new VirtualFileSystem('/');
+        const scaffolder = new ProjectScaffolderTS(vfs);
 
-        vfs.write('/README.md', 'Initial commit');
-        vfs.write('/.gitignore', 'node_modules\nout\n.vscode\n.codebases\n.env\n.env.example\n\n');
-        vfs.write('/src/index.ts', 'console.log("Hello World!");');
-        vfs.write('/package.json', '{"name": "code-execute", "version": "1.0.0", "main": "index.js"}');
+        scaffolder.scaffoldNodeProject('code-execute');
 
         await vfs.commit('Initial commit');
 
