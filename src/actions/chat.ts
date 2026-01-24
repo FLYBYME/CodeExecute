@@ -15,6 +15,7 @@ async function createSession(agentID: string) {
         throw new Error('Agent not found');
     }
     state.messages = [];
+    state.actions = [];
     state.model = agent.model;
     if (agent.systemPrompt) {
         state.messages.push({
@@ -22,8 +23,7 @@ async function createSession(agentID: string) {
             content: agent.systemPrompt,
         });
     }
-    if (agent.actions) {
-        state.actions = [];
+    if (agent.actions && agent.actions.length > 0) {
         for (const action of agent.actions) {
             const service = manager.get(action);
             if (service) {

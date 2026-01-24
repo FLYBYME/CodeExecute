@@ -126,9 +126,20 @@ class ChatSession {
                 execute: async () => {
                     const codebases = await this.client.call('vfs.list', {});
                     const choice = await this.term.select('Select a codebase', codebases.codebaseIDs);
+                    if (!choice) {
+                        this.term.log('No codebase selected');
+                        return;
+                    }
+
+                    const goal = await this.term.prompt('Enter a goal for the project');
+                    if (!goal) {
+                        this.term.log('No goal entered');
+                        return;
+                    }
+
                     await this.client.call('product_owner.drive', {
                         codebaseID: choice,
-                        goal: 'Build a website with user authentication and login',
+                        goal: goal,
                         maxIterations: 5
                     });
                 },

@@ -139,7 +139,7 @@ export const log: ServiceAction<{}, z.infer<typeof LogOutputSchema>> = {
         // Cast to any to satisfy type issues if vfs type defs mismatch slightly, 
         // but assuming vfs.log() returns GitCommit[] compatible objects.
         const history = await vfs.log();
-        return history as any;
+        return history;
     },
 };
 
@@ -223,7 +223,9 @@ export const merge: ServiceAction<z.infer<typeof MergeInputSchema>, z.infer<type
 
 // --- init ---
 
-export const initInputSchema = z.object({});
+export const initInputSchema = z.object({
+    name: z.string().nullable().optional().describe('Name of the new codebase'),
+});
 
 export const initOutputSchema = z.object({
     success: z.boolean(),
@@ -246,7 +248,7 @@ export const init: ServiceAction<z.infer<typeof initInputSchema>, z.infer<typeof
         const vfs = new VirtualFileSystem('/');
         const scaffolder = new ProjectScaffolderTS(vfs);
 
-        scaffolder.scaffoldNodeProject('code-execute');
+        scaffolder.scaffoldNodeProject(ctx.params.name || 'code-execute');
 
         await vfs.commit('Initial commit');
 
@@ -290,6 +292,7 @@ export const removeInputSchema = z.object({
 
 export const removeOutputSchema = z.object({
     success: z.boolean(),
+    message: z.string().optional().nullable(),
 });
 
 export const remove: ServiceAction<z.infer<typeof removeInputSchema>, z.infer<typeof removeOutputSchema>> = {
@@ -308,7 +311,7 @@ export const remove: ServiceAction<z.infer<typeof removeInputSchema>, z.infer<ty
 
         const exists = await fs.promises.access(snapshotPath).then(() => true).catch(() => false);
         if (!exists) {
-            return { success: false };
+            return { success: false, message: 'Codebase not found' };
         }
 
         await fs.promises.unlink(snapshotPath);
